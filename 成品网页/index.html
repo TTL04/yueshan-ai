@@ -569,5 +569,9 @@
   // 初始化日期
   document.getElementById("db-date").valueAsDate = new Date();
 </script>
+<script>
+  // 通过 ?auto=1 直接进入演示主界面（表单已预填测试账号）
+  if (location.search.indexOf('auto') > -1) { try { doLogin(); } catch (e) {} }
+</script>
 </body>
 </html>
