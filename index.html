@@ -179,6 +179,24 @@
     nav ul li a { font-size: 12px; }
     .grid, .demo-grid { grid-template-columns: 1fr; }
   }
+
+  /* 首屏行动按钮 */
+  .hero-cta { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 34px; }
+  .hero-cta a {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 13px 26px; border-radius: 10px; font-size: 15px; font-weight: 600;
+    text-decoration: none; transition: transform .2s, box-shadow .2s, background .2s, border-color .2s;
+  }
+  .hero-cta .primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #1a1208; box-shadow: 0 6px 22px rgba(255,112,67,.28);
+  }
+  .hero-cta .primary:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(255,112,67,.4); }
+  .hero-cta .ghost {
+    border: 1px solid var(--border); color: var(--text); background: rgba(255,255,255,.03);
+  }
+  .hero-cta .ghost:hover { border-color: var(--accent); color: var(--accent); background: rgba(255,112,67,.06); }
+  .hero-cta .hint { font-size: 13px; color: var(--text-dim); align-self: center; margin-left: 4px; }
 </style>
 </head>
 <body>
@@ -204,6 +222,12 @@
   <p class="subtitle">
     面向餐饮后厨的 AI 多模态菜品质检与经营分析系统。上传菜品照片，系统自动识别菜名、对照建档标准完成六维质量评分，并执行「正常放行 / 调整后放行 / 拦截退回」三级智能分流。全程本地算力运行，数据不出网。
   </p>
+  <div class="hero-cta">
+    <a class="primary" href="./demo/">▶ 进入在线演示</a>
+    <a class="ghost" href="#highlight">查看核心亮点</a>
+    <span class="hint">演示为前端界面还原，免登录直接体验</span>
+  </div>
+
   <div class="hero-stats">
     <div class="stat"><div class="num">3</div><div class="label">级智能分流决策</div></div>
     <div class="stat"><div class="num">6</div><div class="label">维结构化质量评分</div></div>
@@ -379,7 +403,7 @@
     <div class="file" style="border-color: var(--accent);">
       <div class="icon">🖥️</div>
       <div class="info"><div class="name" style="color:var(--accent)">成品网页（可交互演示）</div><div class="desc">悦膳系统的完整界面还原，双击即可打开并模拟操作质检流程（登录 → 质检 → 看板）</div></div>
-      <a class="arrow" href="成品网页/index.html">打开 →</a>
+      <a class="arrow" href="./demo/">在线打开 →</a>
     </div>
     <div class="file">
       <div class="icon">💻</div>
