@@ -1,0 +1,5 @@
+streamlit==1.59.2
+openai==2.45.0
+opencv-python
+Pillow==10.2.0
+python-dotenv==1.2.2

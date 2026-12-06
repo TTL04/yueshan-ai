@@ -1,0 +1,23 @@
+# Secrets and local configuration
+.env
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Runtime uploads and local data
+uploads/
+restaurant.db
+
+# Generated report assets
+improvement_card.png
+improvement_card.jpg
+improvement_card.png.txt
+improvement_card_test.png
+improvement_card_test2.png
+
+# Local archives and OS files
+*.tar.gz
+.DS_Store
+Thumbs.db

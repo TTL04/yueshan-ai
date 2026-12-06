@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>悦膳 · AI 后厨品控与经营看板</title>
+<meta name="description" content="悦膳 AI 后厨品控与经营看板（成品网页演示版）：出菜实时质检、智能分流放行、经营日报与后厨整改卡。NVIDIA DGX Spark 黑客松作品。">
+<style>
+  :root {
+    --terracotta: #B5651D;
+    --terracotta-dark: #814315;
+    --cream: #f8f3eb;
+    --text: #4a3426;
+    --text-dim: #85766b;
+    --accent: #ea580c;
+    --green: #17663a;
+    --green-bg: #edf8f1;
+    --green-border: #a9d8b8;
+    --red: #a52d20;
+    --red-bg: #fff0ed;
+    --red-border: #efb3a8;
+    --yellow: #8a6d1a;
+    --yellow-bg: #fff8e6;
+    --yellow-border: #e3bd64;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #fffaf3 0%, var(--cream) 55%, #f2e9dd 100%);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.7;
+  }
+  .page { max-width: 1240px; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+  .hidden { display: none !important; }
+
+  /* Hero */
+  .hero {
+    position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #c8782f 0%, #a6531c 48%, #713916 100%);
+    padding: 2.8rem 3rem; border-radius: 22px; color: #fff;
+    margin-bottom: 2.4rem; box-shadow: 0 16px 38px rgba(112,57,22,.24);
+  }
+  .hero::after {
+    content: ""; position: absolute; width: 260px; height: 260px;
+    right: -70px; top: -120px; border-radius: 50%;
+    background: rgba(255,255,255,.08);
+  }
+  .hero h1 { position: relative; font-size: clamp(1.9rem, 3vw, 2.6rem); font-weight: 800; letter-spacing: 1px; text-shadow: 0 3px 12px rgba(70,30,8,.28); }
+  .hero p { position: relative; margin-top: .75rem; opacity: .94; font-size: 1.05rem; }
+  .hero .badge {
+    position: relative; display: inline-block; margin-top: 1.2rem; padding: .4rem 1rem;
+    background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.32);
+    border-radius: 999px; font-size: .86rem; backdrop-filter: blur(10px);
+  }
+
+  /* 登录 */
+  .login-wrap { display: flex; justify-content: center; }
+  .login-card {
+    width: 440px; max-width: 100%; padding: 2rem 2rem 1.6rem;
+    background: rgba(255,255,255,.94); border: 1px solid rgba(181,101,29,.16);
+    border-radius: 16px; box-shadow: 0 14px 34px rgba(91,55,27,.11);
+  }
+  .login-title { text-align: center; color: #713916; font-size: 1.7rem; font-weight: 700; }
+  .login-subtitle { text-align: center; color: var(--text-dim); margin-bottom: 1.6rem; }
+  .field { margin-bottom: 1.1rem; }
+  .field label { display: block; font-size: .9rem; color: var(--terracotta-dark); margin-bottom: .4rem; font-weight: 600; }
+  .field input {
+    width: 100%; padding: .7rem .9rem; font-size: .95rem;
+    border: 1px solid #ddcabb; border-radius: 10px; background: #fffdfa;
+    outline: none; transition: border-color .2s, box-shadow .2s;
+  }
+  .field input:focus { border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(181,101,29,.14); }
+  .btn {
+    display: inline-block; width: 100%; padding: .7rem 1.6rem; font-size: .95rem; font-weight: 700;
+    border-radius: 12px; border: none; cursor: pointer; color: #fff;
+    background: linear-gradient(135deg, #c6742a, var(--terracotta) 55%, #914812);
+    box-shadow: 0 7px 16px rgba(181,101,29,.24);
+    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); filter: brightness(.95); box-shadow: 0 10px 20px rgba(181,101,29,.3); }
+  .btn:active { transform: translateY(0); }
+  .btn-sm { width: auto; padding: .5rem 1.4rem; font-size: .88rem; }
+  .btn-outline {
+    background: #fff; color: var(--terracotta-dark); border: 1px solid #ddcabb;
+    box-shadow: none; font-weight: 600;
+  }
+  .btn-outline:hover { background: #fffaf3; box-shadow: none; }
+  .test-account {
+    margin-top: 1rem; padding: .7rem 1rem; text-align: center; color: #98623a;
+    background: #fff3e4; border: 1px solid #f2d7b8; border-radius: 11px; font-size: .82rem;
+  }
+  .error-msg { color: #b91c1c; font-size: .85rem; margin-bottom: .8rem; text-align: center; }
+
+  /* 顶栏 */
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.4rem; }
+  .topbar .left { display: flex; align-items: center; gap: .8rem; }
+  .topbar .back { cursor: pointer; color: var(--terracotta-dark); font-weight: 700; font-size: .92rem; }
+
+  /* 模块入口 */
+  .portal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; margin-top: .5rem; }
+  .portal-card {
+    position: relative; overflow: hidden; min-height: 250px; cursor: pointer;
+    padding: 2rem; background: linear-gradient(145deg,#fffdf9,#fff);
+    border: 1px solid #eadfd4; border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(91,55,27,.10);
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+  }
+  .portal-card::before { content:""; position:absolute; inset:0 0 auto; height:6px; background:var(--card-accent); }
+  .portal-card:hover { transform: translateY(-6px); box-shadow: 0 18px 36px rgba(91,55,27,.18); border-color: var(--card-accent); }
+  .portal-icon { display:flex; align-items:center; justify-content:center; width:68px; height:68px; margin-bottom:1.2rem; border-radius:50%; background:var(--icon-bg); font-size:2.25rem; }
+  .portal-card h3 { color:#713916; font-size:1.35rem; font-weight:800; margin-bottom:.8rem; }
+  .portal-card p { color:#6f6861; line-height:1.8; font-size:.96rem; }
+  .portal-kitchen { --card-accent:#b5651d; --icon-bg:#f8e5d2; }
+  .portal-report { --card-accent:#287f7a; --icon-bg:#dcefeb; }
+  .portal-profile { --card-accent:#7c3aed; --icon-bg:#ede9fe; }
+
+  /* 区块标题 */
+  .section-title {
+    font-size: 1.15rem; font-weight: 700; color: #7c2d12;
+    margin: 1.2rem 0 .6rem; padding-left: .6rem; border-left: 4px solid #ea580c;
+  }
+
+  /* 卡片 */
+  .card {
+    background: #fffdf9; border: 1px solid #eadfd4; border-radius: 16px;
+    padding: 1.4rem 1.6rem; box-shadow: 0 5px 16px rgba(91,55,27,.07);
+  }
+  .function-card { background:#fffdf9; border:1px solid #eadfd4; border-radius:16px; padding:1.5rem; box-shadow:0 8px 24px rgba(91,55,27,.09); }
+
+  /* 上传区 */
+  .uploader {
+    background:#fff; border:2px dashed #e0b8a0; border-radius:14px; padding:1.6rem;
+    text-align:center; cursor:pointer; transition: border-color .2s, background .2s;
+  }
+  .uploader:hover { border-color: var(--terracotta); background: #fffdfa; }
+  .uploader .icon { font-size: 2rem; }
+  .uploader .tip { color: var(--text-dim); font-size: .9rem; margin-top: .5rem; }
+
+  /* 质检结果 */
+  .batch-result {
+    margin-bottom: 1rem; padding: 1.1rem 1.2rem; border-radius: 16px;
+    border: 1px solid #eadfd4; background:#fffdf9; box-shadow:0 7px 20px rgba(91,55,27,.08);
+    display: flex; gap: 1.2rem; align-items: flex-start;
+  }
+  .batch-result img { width: 160px; height: 160px; object-fit: cover; border-radius: 12px; flex-shrink: 0; }
+  .batch-result .body { flex: 1; }
+  .batch-result.success { background: var(--green-bg); border-color: var(--green-border); }
+  .batch-result.warning { background: var(--yellow-bg); border-color: var(--yellow-border); }
+  .batch-result.failure { background: var(--red-bg); border-color: var(--red-border); }
+  .batch-result h3 { color: #4a3426; margin-bottom: .2rem; font-size: 1.15rem; }
+  .batch-result .score { font-size: 1.7rem; font-weight: 800; color: #713916; }
+  .batch-result .state {
+    display: inline-block; padding: .15rem .7rem; border-radius: 999px;
+    font-size: .82rem; font-weight: 700; margin-left: .6rem; vertical-align: middle;
+  }
+  .batch-result.success .state { background: #fff; color: var(--green); border: 1px solid var(--green-border); }
+  .batch-result.warning .state { background: #fff; color: var(--yellow); border: 1px solid var(--yellow-border); }
+  .batch-result.failure .state { background: #fff; color: var(--red); border: 1px solid var(--red-border); }
+  .batch-result .reason { margin: .5rem 0; padding: .5rem .8rem; background: rgba(255,255,255,.7); border-radius: 10px; font-size: .9rem; line-height: 1.7; }
+  .batch-result .action { margin-top: .4rem; font-weight: 700; font-size: .9rem; color: #814315; }
+
+  /* 六维评分 */
+  .dims { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .45rem; margin: .6rem 0; }
+  .dim { display: grid; grid-template-columns: 5rem 2.6rem 1fr; align-items: center; gap: .45rem; padding: .4rem .55rem; border-radius: 9px; background: rgba(255,255,255,.7); font-size: .82rem; }
+  .dim span { font-weight: 700; color: #713916; }
+  .dim strong { color: #814315; }
+  .dim em { font-style: normal; color: #625850; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 看板指标 */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1rem 0; }
+  .metric { background: #fff; border: 1px solid #efe4dc; border-radius: 14px; padding: 1rem 1.2rem; box-shadow: 0 3px 12px rgba(0,0,0,.05); }
+  .metric .v { font-size: 1.6rem; font-weight: 800; color: #7c2d12; }
+  .metric .l { font-size: .82rem; color: var(--text-dim); }
+
+  /* 报告区 */
+  .report-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.5rem; margin-top: .5rem; }
+  .report-section { margin-bottom: 1rem; padding: 1.25rem 1.4rem; background:#fffdf9; border:1px solid #eadfd4; border-radius:14px; box-shadow:0 5px 16px rgba(91,55,27,.07); }
+  .report-section h4 { margin-bottom:.55rem; color:#814315; }
+  .report-section p { color:#5f5852; white-space:pre-wrap; }
+  .improve-card-img { width: 100%; border-radius: 14px; border: 1px solid #eadfd4; }
+
+  /* 菜品库 */
+  .dish-item { display: flex; gap: 1rem; align-items: center; padding: .9rem 1rem; background: #fffdf9; border: 1px solid #eadfd4; border-radius: 12px; margin-bottom: .7rem; }
+  .dish-item img { width: 90px; height: 90px; object-fit: cover; border-radius: 10px; }
+  .dish-item .info { flex: 1; }
+  .dish-item .info b { color: #713916; font-size: 1rem; }
+  .dish-item .info .std { color: #6f6861; font-size: .84rem; margin-top: .3rem; line-height: 1.6; }
+
+  .spinner { text-align: center; padding: 2rem; color: var(--terracotta-dark); font-weight: 600; }
+  .spinner::after { content: "…"; animation: dots 1.2s infinite; }
+  @keyframes dots { 0%{content:""} 33%{content:"."} 66%{content:".."} 100%{content:"..."} }
+
+  @media (max-width: 768px) {
+    .portal-grid { grid-template-columns: 1fr; }
+    .portal-card { min-height: 200px; }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .report-grid { grid-template-columns: 1fr; }
+    .batch-result { flex-direction: column; }
+    .batch-result img { width: 100%; height: 200px; }
+    .dims { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <!-- ============ 登录页 ============ -->
+  <div id="view-login">
+    <div class="hero">
+      <h1>🍽️ 悦膳 · AI 后厨品控与经营看板</h1>
+      <p>出菜实时质检 · 智能分流放行 · 一键生成经营日报与后厨整改卡</p>
+      <span class="badge">让每一道出品都对得起食客的期待</span>
+    </div>
+    <div class="login-wrap">
+      <div class="login-card">
+        <div class="login-title">欢迎登录</div>
+        <div class="login-subtitle">登录后进入悦膳智能管理平台</div>
+        <div class="field"><label>账号</label><input id="login-user" type="text" placeholder="请输入账号" value="admin"></div>
+        <div class="field"><label>密码</label><input id="login-pass" type="password" placeholder="请输入密码" value="123456"></div>
+        <div class="error-msg hidden" id="login-error">账号或密码错误，请使用下方测试账号登录。</div>
+        <button class="btn" onclick="doLogin()">登 录</button>
+        <div class="test-account">测试账号：admin　测试密码：123456</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 模块入口 ============ -->
+  <div id="view-portal" class="hidden">
+    <div class="topbar">
+      <div class="left"></div>
+      <button class="btn btn-sm btn-outline" onclick="logout()">退出登录</button>
+    </div>
+    <div class="hero">
+      <h1>🍽️ 悦膳 · 智能管理平台</h1>
+      <p>请选择需要进入的业务模块</p>
+      <span class="badge">后厨品控与经营管理一站协同</span>
+    </div>
+    <div class="portal-grid">
+      <div class="portal-card portal-kitchen" onclick="go('quality')">
+        <div class="portal-icon">👨‍🍳</div>
+        <h3>后厨实时质检</h3>
+        <p>上传菜品照片，完成 AI 出品质检、智能评分与放行拦截。</p>
+      </div>
+      <div class="portal-card portal-report" onclick="go('dashboard')">
+        <div class="portal-icon">📊</div>
+        <h3>经营管理看板</h3>
+        <p>汇总经营数据，生成经营日报与后厨明日改进事项卡。</p>
+      </div>
+      <div class="portal-card portal-profile" onclick="go('profile')">
+        <div class="portal-icon">🧾</div>
+        <h3>新菜建档</h3>
+        <p>上传标准图，生成可编辑质检标准，确认后进入菜品库。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 后厨实时质检 ============ -->
+  <div id="view-quality" class="hidden">
+    <div class="topbar">
+      <div class="left"><span class="back" onclick="go('portal')">← 返回模块入口</span></div>
+      <button class="btn btn-sm btn-outline" onclick="logout()">退出登录</button>
+    </div>
+    <div class="hero">
+      <h1>👨‍🍳 后厨实时质检</h1>
+      <p>AI 出品评分 · 智能放行拦截 · 质检记录入库</p>
+      <span class="badge">悦膳智能管理平台</span>
+    </div>
+
+    <div class="section-title">批量出菜质检</div>
+    <div class="function-card">
+      <div class="uploader" onclick="document.getElementById('qc-file').click()">
+        <div class="icon">📸</div>
+        <div>点击上传菜品照片（支持多张）</div>
+        <div class="tip">系统将自动识别菜品并依次质检 · 支持 jpg / png / webp</div>
+      </div>
+      <input type="file" id="qc-file" accept="image/*" multiple class="hidden" onchange="handleQCUpload(event)">
+      <div style="margin-top: 1rem; display: flex; gap: .8rem;">
+        <button class="btn btn-sm" onclick="runQC()">🔍 开始批量质检</button>
+        <button class="btn btn-sm btn-outline" onclick="clearQC()">清空本批结果</button>
+      </div>
+      <div style="margin-top: 1rem;">
+        <span style="font-size:.85rem;color:var(--text-dim)">💡 或直接点下面示例图快速体验：</span>
+        <div style="display:flex; gap:.6rem; margin-top:.6rem; flex-wrap:wrap;">
+          <button class="btn btn-sm btn-outline" onclick="demoQC('crab')">🦀 大闸蟹</button>
+          <button class="btn btn-sm btn-outline" onclick="demoQC('dongpo')">🥩 东坡肉</button>
+          <button class="btn btn-sm btn-outline" onclick="demoQC('broccoli')">🥦 西兰花</button>
+          <button class="btn btn-sm btn-outline" onclick="demoQC('cucumber')">🥒 凉拌黄瓜</button>
+          <button class="btn btn-sm btn-outline" onclick="demoQC('steamed_fish')">🐟 清蒸鱼</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">质检结果</div>
+    <div id="qc-results"></div>
+    <div id="qc-empty" class="card" style="text-align:center;color:var(--text-dim)">
+      <h3 style="color:#713916;margin-bottom:.5rem">等待批量质检</h3>
+      <p>上传多张照片后开始检测，识别结果与质检结果将按出菜顺序逐张显示。</p>
+    </div>
+  </div>
+
+  <!-- ============ 新菜建档 ============ -->
+  <div id="view-profile" class="hidden">
+    <div class="topbar">
+      <div class="left"><span class="back" onclick="go('portal')">← 返回模块入口</span></div>
+      <button class="btn btn-sm btn-outline" onclick="logout()">退出登录</button>
+    </div>
+    <div class="hero">
+      <h1>🧾 新菜建档</h1>
+      <p>标准图解析 · 质检规则生成 · 人工确认入库</p>
+      <span class="badge">悦膳智能管理平台</span>
+    </div>
+
+    <div class="section-title">新菜标准建档</div>
+    <div class="function-card">
+      <div style="display:grid; grid-template-columns: 1.15fr 1fr; gap: 1.5rem;">
+        <div>
+          <div class="field"><label>菜名</label><input id="pf-name" type="text" placeholder="例如：红烧肉"></div>
+          <div class="field"><label>单份成本（元）</label><input id="pf-cost" type="number" min="0" value="0" step="1"></div>
+          <div class="field"><label>人工补充说明</label>
+            <textarea id="pf-notes" style="width:100%;height:90px;padding:.6rem .8rem;border:1px solid #ddcabb;border-radius:10px;font-family:inherit;resize:vertical;" placeholder="例如：这道菜由红烧肉和西兰花组成，红烧肉上面有葱花，酱汁红亮且不能洒到盘边。"></textarea>
+          </div>
+          <div class="field"><label>上传合格标准图</label>
+            <div class="uploader" onclick="document.getElementById('pf-file').click()" style="padding:1.2rem;">
+              <div class="icon">🖼️</div><div>点击上传标准图</div>
+            </div>
+            <input type="file" id="pf-file" accept="image/*" class="hidden" onchange="handlePFUpload(event)">
+          </div>
+          <div style="display:flex;gap:.8rem;margin-top:1rem;">
+            <button class="btn btn-sm" onclick="genStandard()">生成质检标准草案</button>
+            <button class="btn btn-sm btn-outline" onclick="clearPF()">清空草案</button>
+          </div>
+          <div class="field" style="margin-top:1rem;"><label>质检标准（可人工修改）</label>
+            <textarea id="pf-standard" style="width:100%;height:180px;padding:.6rem .8rem;border:1px solid #ddcabb;border-radius:10px;font-family:inherit;resize:vertical;" placeholder="生成后可在这里人工修改，确认后保存入库。"></textarea>
+          </div>
+          <button class="btn btn-sm" onclick="savePF()">保存新菜档案</button>
+        </div>
+        <div>
+          <div class="card" id="pf-preview" style="min-height:220px; text-align:center; color:var(--text-dim);">
+            <h3 style="color:#713916;margin-bottom:.5rem">等待生成标准</h3>
+            <p>上传标准图并填写菜名后，系统会生成菜品组成、主菜配菜、小料、酱汁、摆盘和硬性拦截规则。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">当前菜品库</div>
+    <div id="pf-dishlist"></div>
+  </div>
+
+  <!-- ============ 经营管理看板 ============ -->
+  <div id="view-dashboard" class="hidden">
+    <div class="topbar">
+      <div class="left"><span class="back" onclick="go('portal')">← 返回模块入口</span></div>
+      <button class="btn btn-sm btn-outline" onclick="logout()">退出登录</button>
+    </div>
+    <div class="hero">
+      <h1>📊 经营管理看板</h1>
+      <p>经营数据聚合 · 智能日报 · 后厨整改建议</p>
+      <span class="badge">悦膳智能管理平台</span>
+    </div>
+
+    <div class="section-title">经营报告</div>
+    <div class="function-card">
+      <div style="display:flex; gap:.8rem; align-items:flex-end;">
+        <div class="field" style="margin:0;flex:1;">
+          <label>经营报告日期</label>
+          <input id="db-date" type="date" style="padding:.6rem .8rem;border:1px solid #ddcabb;border-radius:10px;width:100%;">
+        </div>
+        <button class="btn btn-sm" onclick="genReport()">📈 生成经营报告</button>
+      </div>
+    </div>
+
+    <div id="db-empty" class="card" style="margin-top:1rem;color:var(--text-dim);">
+      <p>确认经营报告日期后点击「生成经营报告」，生成后将在这里展示经营指标、日报和改进事项卡。</p>
+    </div>
+
+    <div id="db-content" class="hidden">
+      <div class="metrics">
+        <div class="metric"><div class="v" id="m-total">15</div><div class="l">总出菜数</div></div>
+        <div class="metric"><div class="v" id="m-rate">80%</div><div class="l">合格率</div></div>
+        <div class="metric"><div class="v" id="m-avg">8.6</div><div class="l">平均分</div></div>
+        <div class="metric"><div class="v" id="m-waste">126.5</div><div class="l">损耗金额（元）</div></div>
+      </div>
+      <div class="report-grid">
+        <div>
+          <div class="section-title">经营日报</div>
+          <div class="report-section"><h4>1. 今日销售战报</h4><p>今日出菜流程已完成记录，重点菜品整体表现稳定。大闸蟹与清蒸鱼出品合格率较高，东坡肉在摆盘环节出现两次酱汁外溢，已计入损耗并提醒后厨复盘。</p></div>
+          <div class="report-section"><h4>2. 品控质量看板</h4><p>今日发现少量摆盘与盘边清洁问题，已进入后厨复盘清单。西兰花出现一次发黄返工，凉拌黄瓜出现一次摆盘凌乱调整。</p></div>
+          <div class="report-section"><h4>3. 经营管理建议</h4><p>明日出餐前加强盘面复查，重点关注盘边油渍、围边完整度和主料摆放规整度。</p></div>
+        </div>
+        <div>
+          <div class="section-title">后厨明日改进事项卡</div>
+          <div class="card">
+            <div style="background:linear-gradient(135deg,#713916,#a6531c);border-radius:14px;padding:1.6rem;color:#fff;">
+              <div style="font-size:1.2rem;font-weight:800;margin-bottom:1rem;">📋 后厨整改事项卡</div>
+              <div style="font-size:.92rem;line-height:2;">
+                <div>① 东坡肉：出餐前擦净盘边酱汁</div>
+                <div>② 西兰花：严格把控焯水火候，避免发黄</div>
+                <div>③ 凉拌黄瓜：摆盘保持队形，酱汁居中不散落</div>
+                <div>④ 清蒸鱼：出餐前补齐葱姜丝</div>
+              </div>
+              <div style="margin-top:1rem;padding-top:.8rem;border-top:1px solid rgba(255,255,255,.3);font-size:.8rem;opacity:.85;">明日出餐前执行 · 后厨主管复核</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 菜品数据（模拟质检结果，数据来自项目回归测试）
+  const DISHES = {
+    crab: {
+      name: "砂锅大闸蟹",
+      good: { img: "img/crab_good.jpg", score: 9.2, passed: true, adjust: false, reason: "主体完整、蟹壳色泽红亮，配菜围边整齐，无酱汁外溢，摆盘饱满有食欲。", dims: {main:{s:9.5,r:"主体完整"},side:{s:9.0,r:"围边整齐"},garnish:{s:9.0,r:"葱结点缀"},sauce:{s:9.2,r:"汤汁适中"},plating:{s:9.0,r:"摆盘均衡"},cleanliness:{s:9.5,r:"盘面清洁"}} },
+      bad: { img: "img/crab_bad.jpg", score: 6.5, passed: false, adjust: false, reason: "蟹壳存在贯穿裂口，盘沿有明显污渍，葱段缺失，主体破损属硬性问题，需退回重做。", dims: {main:{s:5.0,r:"蟹壳裂口"},side:{s:6.0,r:"缺葱段"},garnish:{s:4.0,r:"小料缺失"},sauce:{s:6.5,r:"汤汁外溢"},plating:{s:7.0,r:"摆盘一般"},cleanliness:{s:4.5,r:"盘沿污渍"}} }
+    },
+    dongpo: {
+      name: "东坡肉",
+      good: { img: "img/dongpo_good.jpg", score: 9.14, passed: true, adjust: false, reason: "肉块红亮方正、肥瘦相间，西兰花围边完整，酱汁红亮包裹均匀、无外溢，摆盘整齐。", dims: {main:{s:9.5,r:"肉块方正"},side:{s:9.0,r:"围边完整"},garnish:{s:8.5,r:"葱花均匀"},sauce:{s:9.0,r:"酱汁包裹"},plating:{s:9.2,r:"摆盘整齐"},cleanliness:{s:9.0,r:"盘面清洁"}} },
+      bad: { img: "img/dongpo_bad.jpg", score: 4.29, passed: false, adjust: false, reason: "酱汁大面积外溢、盘沿多处挂汁飞溅，出现焦黑边，西兰花围边缺失，属硬性问题需拦截。", dims: {main:{s:4.0,r:"焦糊"},side:{s:4.0,r:"围边缺失"},garnish:{s:5.0,r:"葱花散落"},sauce:{s:3.0,r:"酱汁外溢"},plating:{s:4.5,r:"摆盘乱"},cleanliness:{s:3.5,r:"盘沿挂汁"}} }
+    },
+    broccoli: {
+      name: "胡萝卜炒西兰花",
+      good: { img: "img/broccoli_good.jpg", score: 9.0, passed: true, adjust: false, reason: "西兰花翠绿爽脆、胡萝卜配色协调，火候到位无发黄，摆盘集中整齐。", dims: {main:{s:9.0,r:"翠绿"},side:{s:9.0,r:"胡萝卜协调"},garnish:{s:0,r:"不适用",na:true},sauce:{s:8.5,r:"薄汁包裹"},plating:{s:9.0,r:"整齐"},cleanliness:{s:9.0,r:"清洁"}} },
+      bad: { img: "img/broccoli_bad.jpg", score: 6.8, passed: false, adjust: false, reason: "西兰花明显发黄，火候过老，主体色泽不合格，需退回重新焯制。", dims: {main:{s:5.5,r:"发黄"},side:{s:7.0,r:"一般"},garnish:{s:0,r:"不适用",na:true},sauce:{s:6.5,r:"偏干"},plating:{s:7.0,r:"一般"},cleanliness:{s:7.5,r:"尚可"}} }
+    },
+    cucumber: {
+      name: "凉拌黄瓜",
+      good: { img: "img/cucumber_good.jpg", score: 8.8, passed: true, adjust: false, reason: "黄瓜条排列整齐、色泽翠绿，酱汁居中不散落，摆盘清爽。", dims: {main:{s:9.0,r:"整齐"},side:{s:0,r:"不适用",na:true},garnish:{s:8.5,r:"蒜末均匀"},sauce:{s:8.5,r:"居中"},plating:{s:8.8,r:"清爽"},cleanliness:{s:9.0,r:"清洁"}} },
+      bad: { img: "img/cucumber_bad.jpg", score: 7.8, passed: true, adjust: true, reason: "黄瓜条排列凌乱、部分脱离主体队列，酱汁散落，主体和卫生无问题，可现场调整。", dims: {main:{s:8.0,r:"主体合格"},side:{s:0,r:"不适用",na:true},garnish:{s:7.5,r:"略散"},sauce:{s:6.5,r:"酱汁散落"},plating:{s:6.0,r:"凌乱"},cleanliness:{s:8.0,r:"尚可"}} }
+    },
+    steamed_fish: {
+      name: "清蒸鱼",
+      good: { img: "img/steamed_fish_good.jpg", score: 9.1, passed: true, adjust: false, reason: "鱼身完整、火候适中，葱姜丝齐全，汤汁清亮，摆盘规整。", dims: {main:{s:9.2,r:"鱼身完整"},side:{s:8.5,r:"葱姜丝齐"},garnish:{s:9.0,r:"葱姜丝"},sauce:{s:9.0,r:"汤汁清亮"},plating:{s:9.0,r:"规整"},cleanliness:{s:9.2,r:"清洁"}} },
+      bad: { img: "img/steamed_fish_bad.jpg", score: 7.9, passed: true, adjust: true, reason: "葱姜丝缺失，主体与卫生无问题，可现场补齐葱姜丝后放行。", dims: {main:{s:8.5,r:"主体合格"},side:{s:6.0,r:"缺葱姜丝"},garnish:{s:5.0,r:"小料缺失"},sauce:{s:8.5,r:"汤汁正常"},plating:{s:8.0,r:"尚可"},cleanliness:{s:8.5,r:"清洁"}} }
+    }
+  };
+
+  let uploadedQC = [];   // 用户上传的图（含文件名）
+  let currentPF = null;  // 新菜标准图
+
+  function show(view) {
+    ["view-login","view-portal","view-quality","view-profile","view-dashboard"].forEach(id => {
+      document.getElementById(id).classList.toggle("hidden", id !== view);
+    });
+  }
+  function doLogin() {
+    const u = document.getElementById("login-user").value.trim();
+    const p = document.getElementById("login-pass").value;
+    if (u === "admin" && p === "123456") {
+      document.getElementById("login-error").classList.add("hidden");
+      show("view-portal");
+    } else {
+      document.getElementById("login-error").classList.remove("hidden");
+    }
+  }
+  function logout() { uploadedQC = []; currentPF = null; clearQC(); show("view-login"); }
+  function go(v) { show("view-" + v); if (v === "profile") renderDishList(); }
+
+  // ---- 质检 ----
+  function handleQCUpload(e) {
+    const files = Array.from(e.target.files);
+    uploadedQC = files.map(f => ({ file: f, name: f.name }));
+    renderQCPreview();
+  }
+  function demoQC(key) {
+    const d = DISHES[key];
+    const good = { type: "demo", key, good: true, label: d.name + "（合格）" };
+    const bad = { type: "demo", key, good: false, label: d.name + "（缺陷）" };
+    uploadedQC = [good, bad];
+    renderQCPreview();
+    runQC();
+  }
+  function renderQCPreview() {
+    // 简单提示已选图片
+    const empty = document.getElementById("qc-empty");
+    empty.classList.remove("hidden");
+    empty.innerHTML = `<h3 style="color:#713916;margin-bottom:.5rem">已选择 ${uploadedQC.length} 张图片</h3><p>点击「开始批量质检」查看识别与质检结果。</p>`;
+  }
+  function runQC() {
+    const results = document.getElementById("qc-results");
+    results.innerHTML = "";
+    document.getElementById("qc-empty").classList.add("hidden");
+    if (uploadedQC.length === 0) {
+      document.getElementById("qc-empty").classList.remove("hidden");
+      return;
+    }
+    results.innerHTML = '<div class="spinner">正在检测菜品，识别 + 六维评分 + 分流</div>';
+    let idx = 0;
+    const timer = setInterval(() => {
+      if (idx >= uploadedQC.length) { clearInterval(timer); return; }
+      const item = uploadedQC[idx];
+      if (idx === 0) results.innerHTML = "";
+      const data = (item.type === "demo") ? DISHES[item.key][item.good ? "good" : "bad"] : DISHES["crab"]["good"];
+      const name = (item.type === "demo") ? item.label.replace("（合格）","").replace("（缺陷）","") : "识别菜品";
+      const good = (item.type === "demo") ? item.good : true;
+      results.innerHTML += renderResult(name, data, good);
+      idx++;
+    }, 600);
+  }
+  function renderResult(name, data, goodFlag) {
+    const state = (!data.passed) ? { cls: "failure", label: "拦截退回" } : (data.adjust ? { cls: "warning", label: "调整后放行" } : { cls: "success", label: "正常放行" });
+    const img = (data.img.startsWith("../")) ? data.img : URL.createObjectURL(data.img);
+    const dims = Object.keys(data.dims).map(k => {
+      const d = data.dims[k];
+      const labels = { main:"主体", side:"配菜/围边", garnish:"小料", sauce:"汤汁/酱汁", plating:"摆盘", cleanliness:"清洁" };
+      const score = d.na ? "不适用" : d.s;
+      return `<div class="dim"><span>${labels[k]}</span><strong>${score}</strong><em>${d.r}</em></div>`;
+    }).join("");
+    const action = (!data.passed) ? "质检结论：拦截退回。主体存在硬性缺陷，需退回重做。" : (data.adjust ? "质检结论：调整后放行。请服务员现场整改后上桌，不计损耗。" : "质检结论：正常放行。出品符合标准，直接上桌并计入销售。");
+    return `<div class="batch-result ${state.cls}">
+      <img src="${img}" alt="${name}">
+      <div class="body">
+        <h3>${name} <span class="state">${state.label}</span></h3>
+        <div class="score">${data.score} 分</div>
+        <div class="reason">${data.reason}</div>
+        <div class="dims">${dims}</div>
+        <div class="action">${action}</div>
+      </div>
+    </div>`;
+  }
+  function clearQC() { uploadedQC = []; document.getElementById("qc-results").innerHTML = ""; const e = document.getElementById("qc-empty"); e.classList.remove("hidden"); e.innerHTML = '<h3 style="color:#713916;margin-bottom:.5rem">等待批量质检</h3><p>上传多张照片后开始检测，识别结果与质检结果将按出菜顺序逐张显示。</p>'; }
+
+  // ---- 新菜建档 ----
+  function handlePFUpload(e) { currentPF = e.target.files[0]; }
+  function genStandard() {
+    const name = document.getElementById("pf-name").value.trim();
+    if (!name) { alert("请先填写菜名"); return; }
+    if (!currentPF) { alert("请上传合格标准图"); return; }
+    const notes = document.getElementById("pf-notes").value.trim();
+    const std = `菜品组成：${name}由主菜与配菜组成；主菜/主料要求：形态完整、大小适中；配菜/围边要求：位置与数量符合标准；小料要求：均匀点缀不缺失；汤汁/酱汁要求：颜色正常、包裹适中、不外溢；色泽/火候要求：色泽正常、火候到位；摆盘要求：整体规整、允许自然差异；盘边/容器清洁要求：无油渍拖痕。${notes ? "；人工补充：" + notes : ""}；硬性拦截规则：主体破损、明显污染、严重焦糊必须拦截。`;
+    document.getElementById("pf-standard").value = std;
+    const preview = document.getElementById("pf-preview");
+    const url = URL.createObjectURL(currentPF);
+    preview.innerHTML = `<img src="${url}" style="width:100%;border-radius:12px;margin-bottom:1rem;" alt="标准图"><div style="text-align:left;font-size:.9rem;color:#5f5852;"><b>结构化草案已生成</b><br>包含：菜品组成、主菜配菜、小料、酱汁、摆盘、清洁与硬性拦截规则。</div>`;
+  }
+  function clearPF() { currentPF = null; document.getElementById("pf-standard").value = ""; document.getElementById("pf-preview").innerHTML = '<h3 style="color:#713916;margin-bottom:.5rem">等待生成标准</h3><p>上传标准图并填写菜名后，系统会生成菜品组成、主菜配菜、小料、酱汁、摆盘和硬性拦截规则。</p>'; }
+  function savePF() {
+    const name = document.getElementById("pf-name").value.trim();
+    if (!name) { alert("请填写菜名"); return; }
+    if (!currentPF) { alert("请上传合格标准图"); return; }
+    alert("已保存：" + name + "（演示环境，标准已进入菜品库）");
+    renderDishList();
+  }
+  function renderDishList() {
+    const list = document.getElementById("pf-dishlist");
+    const items = [
+      { name: "砂锅大闸蟹", cost: 88, img: "img/crab_good.jpg", std: "主体两只大闸蟹完整、蟹壳红亮无裂口；配冬笋香菇姜片围边；葱结点缀；汤汁浅棕适中不外溢。" },
+      { name: "东坡肉", cost: 45, img: "img/dongpo_good.jpg", std: "肉块方正红亮、肥瘦相间；西兰花围边；葱花点缀；酱汁红亮包裹均匀、不洒到盘边。" },
+      { name: "胡萝卜炒西兰花", cost: 22, img: "img/broccoli_good.jpg", std: "西兰花翠绿无发黄；胡萝卜配色协调；薄汁包裹、盘底可见；摆盘集中整齐。" },
+      { name: "凉拌黄瓜", cost: 15, img: "img/cucumber_good.jpg", std: "黄瓜条排列整齐、色泽翠绿；蒜末均匀；酱汁居中不散落。" },
+      { name: "清蒸鱼", cost: 68, img: "img/steamed_fish_good.jpg", std: "鱼身完整、火候适中；葱姜丝齐全；汤汁清亮；摆盘规整。" }
+    ];
+    list.innerHTML = items.map(i => `<div class="dish-item">
+      <img src="${i.img}" alt="${i.name}">
+      <div class="info"><b>${i.name}</b> · 成本 ${i.cost}.0 元<div class="std">${i.std}</div></div>
+    </div>`).join("");
+  }
+
+  // ---- 看板 ----
+  function genReport() {
+    document.getElementById("db-empty").classList.add("hidden");
+    document.getElementById("db-content").classList.remove("hidden");
+  }
+
+  // 初始化日期
+  document.getElementById("db-date").valueAsDate = new Date();
+</script>
+</body>
+</html>

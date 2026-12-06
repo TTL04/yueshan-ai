@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>悦膳 · AI 后厨品控与经营管理平台 — 黑客松作品集</title>
+<meta name="description" content="FoodGenesis 多智能体餐饮平台旗舰应用「悦膳」：AI 多模态菜品质检与经营分析系统。NVIDIA DGX Spark 黑客松参赛作品，本地算力、数据不出网。">
+<meta name="author" content="悦膳项目团队">
+<meta name="keywords" content="黑客松, NVIDIA DGX Spark, AI 菜品质检, 多智能体, Nemotron, Omni, 阶跃星辰 StepFun, 餐饮, 后厨品控">
+<style>
+  :root {
+    --bg: #0f1420;
+    --bg-soft: #161c2c;
+    --card: #1b2233;
+    --card-hover: #222c42;
+    --border: #2a3348;
+    --text: #e8ecf4;
+    --text-dim: #9aa5b8;
+    --accent: #ff7043;
+    --accent-2: #ffab40;
+    --green: #4caf7d;
+    --gold: #f5c76a;
+    --blue: #5b9cf5;
+    --radius: 14px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* 导航 */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(15,20,32,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+  }
+  nav .inner {
+    max-width: 1080px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+  }
+  .brand { font-weight: 700; font-size: 18px; letter-spacing: 0.5px; }
+  .brand .accent { color: var(--accent); }
+  nav ul { display: flex; list-style: none; gap: 22px; }
+  nav ul li a { color: var(--text-dim); font-size: 14px; transition: color .2s; }
+  nav ul li a:hover { color: var(--text); text-decoration: none; }
+
+  /* Hero */
+  header.hero {
+    max-width: 1080px; margin: 0 auto; padding: 72px 28px 48px;
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(255,112,67,0.12); color: var(--accent-2);
+    border: 1px solid rgba(255,112,67,0.3);
+    padding: 6px 14px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; margin-bottom: 22px;
+  }
+  h1 { font-size: 42px; line-height: 1.25; font-weight: 800; letter-spacing: -0.5px; }
+  h1 .accent { color: var(--accent); }
+  .subtitle {
+    margin-top: 18px; font-size: 18px; color: var(--text-dim); max-width: 760px;
+  }
+  .hero-stats {
+    display: flex; flex-wrap: wrap; gap: 16px; margin-top: 36px;
+  }
+  .stat {
+    flex: 1 1 160px; background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .stat .num { font-size: 30px; font-weight: 800; color: var(--accent); }
+  .stat .label { font-size: 13px; color: var(--text-dim); margin-top: 4px; }
+
+  /* 章节 */
+  section { max-width: 1080px; margin: 0 auto; padding: 40px 28px; }
+  .section-title {
+    font-size: 26px; font-weight: 700; margin-bottom: 8px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-title .bar { width: 5px; height: 26px; background: var(--accent); border-radius: 3px; }
+  .section-desc { color: var(--text-dim); font-size: 15px; margin-bottom: 28px; }
+
+  /* 亮点卡片 */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px;
+    transition: transform .2s, border-color .2s, background .2s;
+  }
+  .card:hover { transform: translateY(-3px); border-color: var(--accent); background: var(--card-hover); }
+  .card h3 { font-size: 17px; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+  .card p { font-size: 14px; color: var(--text-dim); }
+  .card .icon { font-size: 22px; }
+
+  /* 架构图 */
+  .arch {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 28px; overflow-x: auto;
+  }
+  .arch pre {
+    font-family: "SF Mono", "Consolas", "Courier New", monospace;
+    font-size: 13px; line-height: 1.6; color: var(--text-dim);
+    white-space: pre;
+  }
+  .arch pre .hl { color: var(--accent); }
+  .arch pre .hl2 { color: var(--blue); }
+  .arch pre .hl3 { color: var(--green); }
+  .arch pre .hl4 { color: var(--gold); }
+
+  /* 质检演示图 */
+  .demo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+  .demo-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .demo-card img { width: 100%; height: 180px; object-fit: cover; display: block; }
+  .demo-card .meta { padding: 14px 16px; }
+  .demo-card .meta .name { font-weight: 600; font-size: 15px; }
+  .demo-card .meta .tag { font-size: 12px; margin-top: 4px; }
+  .tag.good { color: var(--green); }
+  .tag.bad { color: var(--accent); }
+
+  /* 技术栈 */
+  .tech { display: flex; flex-wrap: wrap; gap: 10px; }
+  .tech .chip {
+    background: var(--bg-soft); border: 1px solid var(--border);
+    padding: 8px 16px; border-radius: 999px; font-size: 13px; color: var(--text);
+  }
+  .tech .chip b { color: var(--accent-2); }
+
+  /* 时间线 */
+  .timeline { position: relative; padding-left: 26px; }
+  .timeline::before {
+    content: ""; position: absolute; left: 8px; top: 4px; bottom: 4px;
+    width: 2px; background: var(--border);
+  }
+  .timeline .item { position: relative; margin-bottom: 22px; }
+  .timeline .item::before {
+    content: ""; position: absolute; left: -24px; top: 6px;
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--accent); border: 3px solid var(--bg);
+  }
+  .timeline .day { font-weight: 700; font-size: 15px; color: var(--accent-2); }
+  .timeline .desc { font-size: 14px; color: var(--text-dim); margin-top: 3px; }
+
+  /* 文件列表 */
+  .files { display: grid; gap: 10px; }
+  .file {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 18px;
+    transition: border-color .2s;
+  }
+  .file:hover { border-color: var(--accent); }
+  .file .icon { font-size: 20px; width: 28px; text-align: center; }
+  .file .info { flex: 1; }
+  .file .info .name { font-weight: 600; font-size: 14px; }
+  .file .info .desc { font-size: 12px; color: var(--text-dim); }
+  .file .arrow { color: var(--text-dim); }
+
+  footer {
+    border-top: 1px solid var(--border);
+    margin-top: 40px; padding: 32px 28px 48px;
+    text-align: center; color: var(--text-dim); font-size: 13px;
+  }
+
+  @media (max-width: 640px) {
+    h1 { font-size: 30px; }
+    nav ul { gap: 12px; }
+    nav ul li a { font-size: 12px; }
+    .grid, .demo-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="inner">
+    <div class="brand">悦膳 <span class="accent">FoodGenesis</span></div>
+    <ul>
+      <li><a href="#overview">项目简介</a></li>
+      <li><a href="#highlight">核心亮点</a></li>
+      <li><a href="#arch">系统架构</a></li>
+      <li><a href="#demo">质检演示</a></li>
+      <li><a href="#tech">技术栈</a></li>
+      <li><a href="#journey">开发历程</a></li>
+      <li><a href="#files">项目文件</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="badge">🏆 NVIDIA DGX Spark 黑客松 · 参赛作品</div>
+  <h1>悦膳 · <span class="accent">AI 后厨品控</span>与经营管理平台</h1>
+  <p class="subtitle">
+    面向餐饮后厨的 AI 多模态菜品质检与经营分析系统。上传菜品照片，系统自动识别菜名、对照建档标准完成六维质量评分，并执行「正常放行 / 调整后放行 / 拦截退回」三级智能分流。全程本地算力运行，数据不出网。
+  </p>
+  <div class="hero-stats">
+    <div class="stat"><div class="num">3</div><div class="label">级智能分流决策</div></div>
+    <div class="stat"><div class="num">6</div><div class="label">维结构化质量评分</div></div>
+    <div class="stat"><div class="num">2</div><div class="label">个 NVIDIA 大模型</div></div>
+    <div class="stat"><div class="num">10</div><div class="label">天完整开发周期</div></div>
+  </div>
+</header>
+
+<section id="overview">
+  <div class="section-title"><span class="bar"></span>项目简介</div>
+  <div class="section-desc">
+    「悦膳」是 FoodGenesis 多智能体餐饮平台的旗舰应用，也是本次黑客松的核心交付作品。它解决的是餐饮后厨一个真实而高频的痛点：<strong style="color:var(--text)">出品的品控判断依赖人工、不稳定、难以追溯</strong>。
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3><span class="icon">🎯</span>解决什么问题</h3>
+      <p>后厨里「差一点」的出品——发黄的西兰花、漏了葱姜丝的清蒸鱼、裂壳的大闸蟹——大多不会被记录、被追踪。悦膳把这些细节变成可记录、可判断、可追踪的智能流程。</p>
+    </div>
+    <div class="card">
+      <h3><span class="icon">🧠</span>核心技术思路</h3>
+      <p>不是「一个大模型硬打分」，而是编排层调度多个角色分工的子智能体——视觉质检 Agent、经营日报 Agent、整改卡 Agent，数据以结构化 JSON 流转。</p>
+    </div>
+    <div class="card">
+      <h3><span class="icon">🔒</span>本地隐私优先</h3>
+      <p>配方、定价、损耗等商业机密全程在商家自有的 DGX Spark 本地算力处理，不上传第三方云，这是面向 B 端商家的核心商业价值。</p>
+    </div>
+  </div>
+</section>
+
+<section id="highlight">
+  <div class="section-title"><span class="bar"></span>核心亮点</div>
+  <div class="section-desc">本作品最大的差异化设计，也是命中评分维度「智能体融合与模型优化」的关键。</div>
+  <div class="grid">
+    <div class="card">
+      <h3><span class="icon">🛡️</span>「模型观察 + 程序判断」双保险</h3>
+      <p>AI 只负责回答「看得见的事实」（盘边是否有酱汁拖痕、蟹壳是否有贯穿裂口），由程序依据业务规则算分与分流。模型负责观察，程序负责判断，从根本上抑制自由评分的波动与误放行。</p>
+    </div>
+    <div class="card">
+      <h3><span class="icon">👁️</span>NVIDIA 多模态模型做「质检眼睛」</h3>
+      <p>用 NVIDIA Omni / Nemotron Nano Omni 多模态模型看懂菜品图，识别菜名并输出结构化视觉事实，是六维评分与三级分流的事实来源。</p>
+    </div>
+    <div class="card">
+      <h3><span class="icon">🔀</span>三级智能分流</h3>
+      <p>正常放行计入销售；轻微可现场修复问题进入「调整后放行」，提示服务员整改、不计损耗；严重问题执行「拦截退回」，计入损耗并触发警报。</p>
+    </div>
+    <div class="card">
+      <h3><span class="icon">📋</span>新菜智能建档</h3>
+      <p>上传合格标准图 + 人工补充说明，AI 生成可编辑的菜品组成、出品要求与硬性拦截规则，动态写入标准库，质检时自动读取。</p>
+    </div>
+    <div class="card">
+      <h3><span class="icon">📊</span>经营分析打通</h3>
+      <p>质检判断单道出品，另一个模型负责经营侧——聚合一天的质检数据，自动生成经营日报与次日整改事项。「一个模型看得见每道菜，一个模型看得懂一整天的经营」。</p>
+    </div>
+    <div class="card">
+      <h3><span class="icon">🧩</span>过程可解释、可落地</h3>
+      <p>每一条分流结果都附带可读的质检原因与整改建议，后厨可直接执行，而非黑盒打分。</p>
+    </div>
+  </div>
+</section>
+
+<section id="arch">
+  <div class="section-title"><span class="bar"></span>系统架构</div>
+  <div class="section-desc">多智能体协同架构，编排层调度三个角色分工的子 Agent，数据以结构化 JSON 在 Agent 间流转。</div>
+  <div class="arch">
+<pre>
+              用户输入（Streamlit Web 界面）
+                        │
+                        ▼
+         ┌──────────────────────────────┐
+         │   <span class="hl">编排层 Orchestrator</span>          │  ← 任务调度 + 三级分流 + 损耗计算 + 入库
+         └──────────────────────────────┘
+            │                │                │
+            ▼                ▼                ▼
+     <span class="hl2">视觉质检 Agent</span>      <span class="hl3">经营日报 Agent</span>      <span class="hl4">整改卡 Agent</span>
+     (NVIDIA Omni        (NVIDIA            (StepFun 生图
+      多模态)            Nemotron 文本)       + Omni 分析)
+     └ 识别菜名+可见事实   └ 聚合数据生成日报  └ 合成后厨整改卡
+            │                │                │
+            └────────────────┴────────────────┘
+                        ▼
+                SQLite 标准库 / 质检记录
+                        ▼
+                经营看板 + 日报 + 整改卡
+</pre>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="section-title"><span class="bar"></span>菜品质检演示</div>
+  <div class="section-desc">
+    系统用 good / bad 两组真实菜品图做质检验证：合格图正常放行，缺陷图（焦糊、摆盘乱、酱汁外溢、缺配料等）被识别并拦截。下面是五道菜的对比示例。
+  </div>
+  <div class="demo-grid">
+    <div class="demo-card">
+      <img src="03-演示材料/菜品质检示例/web/crab_good.jpg" alt="大闸蟹合格图" loading="lazy">
+      <div class="meta"><div class="name">大闸蟹 · 合格</div><div class="tag good">✓ 正常放行</div></div>
+    </div>
+    <div class="demo-card">
+      <img src="03-演示材料/菜品质检示例/web/crab_bad.jpg" alt="大闸蟹缺陷图" loading="lazy">
+      <div class="meta"><div class="name">大闸蟹 · 缺陷</div><div class="tag bad">✗ 拦截退回</div></div>
+    </div>
+    <div class="demo-card">
+      <img src="03-演示材料/菜品质检示例/web/dongpo_good.jpg" alt="东坡肉合格图" loading="lazy">
+      <div class="meta"><div class="name">东坡肉 · 合格</div><div class="tag good">✓ 正常放行</div></div>
+    </div>
+    <div class="demo-card">
+      <img src="03-演示材料/菜品质检示例/web/dongpo_bad.jpg" alt="东坡肉缺陷图" loading="lazy">
+      <div class="meta"><div class="name">东坡肉 · 缺陷</div><div class="tag bad">✗ 酱汁外溢</div></div>
+    </div>
+    <div class="demo-card">
+      <img src="03-演示材料/菜品质检示例/web/broccoli_good.jpg" alt="西兰花合格图" loading="lazy">
+      <div class="meta"><div class="name">西兰花 · 合格</div><div class="tag good">✓ 正常放行</div></div>
+    </div>
+    <div class="demo-card">
+      <img src="03-演示材料/菜品质检示例/web/broccoli_bad.jpg" alt="西兰花缺陷图" loading="lazy">
+      <div class="meta"><div class="name">西兰花 · 缺陷</div><div class="tag bad">✗ 发黄</div></div>
+    </div>
+    <div class="demo-card">
+      <img src="03-演示材料/菜品质检示例/web/cucumber_good.jpg" alt="黄瓜合格图" loading="lazy">
+      <div class="meta"><div class="name">黄瓜 · 合格</div><div class="tag good">✓ 正常放行</div></div>
+    </div>
+    <div class="demo-card">
+      <img src="03-演示材料/菜品质检示例/web/cucumber_bad.jpg" alt="黄瓜缺陷图" loading="lazy">
+      <div class="meta"><div class="name">黄瓜 · 缺陷</div><div class="tag bad">✗ 摆盘凌乱</div></div>
+    </div>
+    <div class="demo-card">
+      <img src="03-演示材料/菜品质检示例/web/steamed_fish_good.jpg" alt="清蒸鱼合格图" loading="lazy">
+      <div class="meta"><div class="name">清蒸鱼 · 合格</div><div class="tag good">✓ 正常放行</div></div>
+    </div>
+    <div class="demo-card">
+      <img src="03-演示材料/菜品质检示例/web/steamed_fish_bad.jpg" alt="清蒸鱼缺陷图" loading="lazy">
+      <div class="meta"><div class="name">清蒸鱼 · 缺陷</div><div class="tag bad">✗ 缺葱姜丝</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="tech">
+  <div class="section-title"><span class="bar"></span>技术栈</div>
+  <div class="section-desc">本地算力部署 + 多模型协同，满足赛事「至少使用 2 个 NVIDIA 模型 + StepFun 阶跃星辰模型」要求。</div>
+  <div class="tech">
+    <div class="chip">🖥️ <b>NVIDIA DGX Spark</b>（Grace Blackwell · 128GB 统一内存）</div>
+    <div class="chip">👁️ <b>NVIDIA Omni / Nemotron Nano Omni</b>（多模态质检）</div>
+    <div class="chip">📝 <b>NVIDIA Nemotron</b>（文本 · 经营日报）</div>
+    <div class="chip">🎨 <b>阶跃星辰 StepFun step-image-edit-2</b>（整改卡生图）</div>
+    <div class="chip">⚙️ <b>NVIDIA NIM</b>（OpenAI-compatible 推理服务）</div>
+    <div class="chip">🚀 <b>TensorRT / TensorRT-LLM</b>（推理加速）</div>
+    <div class="chip">📉 <b>NVFP4 / 4bit 量化</b>（降低显存与延迟）</div>
+    <div class="chip">🐍 <b>Python 3.12</b> · <b>Streamlit 1.59</b>（前端）</div>
+    <div class="chip">🔌 <b>OpenAI Python SDK</b>（统一调用）</div>
+    <div class="chip">🗄️ <b>SQLite</b>（本地标准库与质检记录）</div>
+    <div class="chip">🖼️ <b>OpenCV / Pillow</b>（图片处理与整改卡合成）</div>
+  </div>
+</section>
+
+<section id="journey">
+  <div class="section-title"><span class="bar"></span>开发历程（十日谈）</div>
+  <div class="section-desc">从「能识别一张图」到「能帮餐厅做一个决定」，十天里跨过的那道坎。</div>
+  <div class="timeline">
+    <div class="item"><div class="day">第 1-2 天 · 让链路跑起来</div><div class="desc">搭好 Streamlit + SQLite + 三大模块，跑通「上传图 → 识别 → 评分 → 入库」主干；为每道菜建立六维结构化标准。</div></div>
+    <div class="item"><div class="day">第 3-4 天 · 关键转向：事实核验</div><div class="desc">发现 AI 评分会被清洁度等高分稀释严重缺陷，从「自由评分」转向「事实核验」——模型只回答看得见的事实，程序负责判断。</div></div>
+    <div class="item"><div class="day">第 5 天 · 堵住误放行漏洞</div><div class="desc">解析不出 JSON 时绝不默认放行，把「模型输出出错」与「菜品合格」彻底解耦。</div></div>
+    <div class="item"><div class="day">第 6 天 · 动态建档 + 识别纠错</div><div class="desc">移除写死的菜品白名单，改为动态读取数据库标准；修复推理模型「多选一」时误抓菜名的问题。</div></div>
+    <div class="item"><div class="day">第 7 天 · 三态分流</div><div class="desc">增加「调整后放行」，从「合格/不合格」二选一，到「放行 / 调整后放行 / 拦截」三态分流，系统真正像一个懂行的后厨主管。</div></div>
+    <div class="item"><div class="day">第 8 天 · 提示词攻坚</div><div class="desc">把标准改成可观察、可验证的定义（薄汁包裹 vs 大面积液面），地三鲜合格图 9.14 分放行、退回图 4.29 分拦截。</div></div>
+    <div class="item"><div class="day">第 9-10 天 · 回归测试 + 交付</div><div class="desc">good / minor / bad 三组 15 张图稳定三类分流；整理干净发布副本，写好 README、依赖与 Demo 流程。</div></div>
+  </div>
+</section>
+
+<section id="files">
+  <div class="section-title"><span class="bar"></span>项目交付物（源码 + 成品网页 + 展示首页）</div>
+  <div class="section-desc">作品集包含三样核心交付物，HR 可逐项查看。推荐先打开「成品网页」体验系统效果。</div>
+  <div class="files">
+    <div class="file" style="border-color: var(--accent);">
+      <div class="icon">🖥️</div>
+      <div class="info"><div class="name" style="color:var(--accent)">成品网页（可交互演示）</div><div class="desc">悦膳系统的完整界面还原，双击即可打开并模拟操作质检流程（登录 → 质检 → 看板）</div></div>
+      <a class="arrow" href="成品网页/index.html">打开 →</a>
+    </div>
+    <div class="file">
+      <div class="icon">💻</div>
+      <div class="info"><div class="name">项目源代码</div><div class="desc">Streamlit 完整源码（app.py 主应用、质检/编排/报告模块、SQLite、README）</div></div>
+      <div class="arrow">02-源代码/linene-github/</div>
+    </div>
+    <div class="file">
+      <div class="icon">📄</div>
+      <div class="info"><div class="name">项目说明文档</div><div class="desc">作品概述、核心亮点、技术实现、架构设计与评分对齐</div></div>
+      <div class="arrow">04-项目文档/项目交付文档/</div>
+    </div>
+    <div class="file">
+      <div class="icon">🗺️</div>
+      <div class="info"><div class="name">技术栈说明 & 部署说明</div><div class="desc">NVIDIA SDK / 大模型 / StepFun 模型清单，本地算力部署与优化方案</div></div>
+      <div class="arrow">04-项目文档/项目交付文档/</div>
+    </div>
+    <div class="file">
+      <div class="icon">💻</div>
+      <div class="info"><div class="name">项目源代码</div><div class="desc">干净发布副本（app.py 主应用、质检/编排/报告模块、SQLite、README）</div></div>
+      <div class="arrow">02-源代码/linene-github/</div>
+    </div>
+    <div class="file">
+      <div class="icon">📚</div>
+      <div class="info"><div class="name">方案文档（V2 / V3 / PDF）</div><div class="desc">从初版到评审改版的完整方案演进</div></div>
+      <div class="arrow">04-项目文档/</div>
+    </div>
+    <div class="file">
+      <div class="icon">✍️</div>
+      <div class="info"><div class="name">开发手记（十日谈征文）</div><div class="desc">十天开发全过程的真实记录，含三次「翻车」与关键决策</div></div>
+      <div class="arrow">05-开发过程/悦膳-十日谈征文.md</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div>悦膳 · FoodGenesis 多智能体餐饮平台 — NVIDIA DGX Spark 黑客松参赛作品</div>
+  <div style="margin-top:6px;">本地算力 · 数据不出网 · 多智能体协同 · 可见事实复核</div>
+</footer>
+
+</body>
+</html>
